@@ -1,0 +1,181 @@
+@extends('layouts.merchant.merchant')
+
+@section('content')
+    <h1>Sales</h1>
+
+    @if (session('success'))
+        <div class="alert alert-success">
+            {{ session('success') }}
+        </div>
+    @endif
+
+    <form action="{{ route('merchants.sales.store') }}" method="POST">
+        @csrf
+
+        <div id="product-section">
+            <div class="product-row">
+                <h3>Product 1</h3>
+                <div class="form-group" hidden>
+                    <label for="product_code">Product Code</label>
+                    <input type="text" name="products[0][product_code]" class="form-control" placeholder="Enter product code" required hidden>
+                </div>
+
+                <div class="form-group">
+                    <label for="barcode">Barcode</label>
+                    <input type="text" name="products[0][barcode]" class="form-control" placeholder="Barcode" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="product_name">Product Name</label>
+                    <input type="text" name="products[0][product_name]" class="form-control" placeholder="Enter product name" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="quantity">Quantity</label>
+                    <input type="number" name="products[0][quantity]" class="form-control quantity" placeholder="Enter quantity" required value="1">
+                </div>
+
+                <div class="form-group" hidden>
+                    <label for="cost_price">Cost Price</label>
+                    <input type="number" name="products[0][cost_price]" class="form-control" placeholder="Cost Price" step="0.01" required hidden>
+                </div>
+
+                <div class="form-group">
+                    <label for="selling_price">Selling Price</label>
+                    <input type="number" name="products[0][selling_price]" class="form-control selling-price" placeholder="Selling Price" step="0.01" required>
+                </div>
+
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="customer_name">Customer Name</label>
+            <input type="text" name="customer_name" class="form-control" placeholder="Enter customer name" value="{{ old('customer_name') }}">
+        </div>
+
+        <div class="form-group">
+            <label for="cash_amount">Cash Amount</label>
+            <input type="number" name="cash_amount" class="form-control" placeholder="Enter cash amount" value="{{ old('cash_amount') }}">
+        </div>
+
+        <div class="form-group">
+            <label for="card_amount">Card Amount</label>
+            <input type="number" name="card_amount" class="form-control" placeholder="Enter card amount" value="{{ old('card_amount') }}">
+        </div>
+
+        <div class="form-group">
+            <label for="cheque_amount">Cheque Amount</label>
+            <input type="number" name="cheque_amount" class="form-control" placeholder="Enter cheque amount" value="{{ old('cheque_amount') }}">
+        </div>
+
+        <div class="form-group">
+            <label for="total_amount">Total Amount</label>
+            <input type="number" name="total_amount" class="form-control" placeholder="Total Amount" value="{{ old('total_amount') }}" id="total-amount" readonly>
+        </div>
+
+        <button type="button" class="btn btn-primary" id="add-product">Add Another Product</button>
+
+        <div class="form-group">
+            <button type="submit" class="btn btn-success mt-3">Complete Sale</button>
+        </div>
+    </form>
+
+    <script>
+        // Function to update the total amount based on product quantities and selling prices
+        function updateTotalAmount() {
+            let totalAmount = 0;
+
+            // Loop through all product rows and calculate total amount
+            const productRows = document.querySelectorAll('.product-row');
+            productRows.forEach(row => {
+                const quantity = parseInt(row.querySelector('.quantity').value) || 0;
+                const sellingPrice = parseFloat(row.querySelector('.selling-price').value) || 0;
+                totalAmount += quantity * sellingPrice;
+            });
+
+            // Update the total amount field
+            document.getElementById('total-amount').value = totalAmount.toFixed(2);
+        }
+
+        // Event listener for adding a product
+        document.getElementById('add-product').addEventListener('click', function() {
+            const productSection = document.getElementById('product-section');
+            const productRow = document.createElement('div');
+            productRow.classList.add('product-row');
+            const productIndex = productSection.children.length;
+
+            // Create the new product input fields
+            productRow.innerHTML = `
+                <h3>Product ${productIndex + 1}</h3>
+                <div class="form-group" hidden>
+                    <label for="product_code">Product Code</label>
+                    <input type="text" name="products[${productIndex}][product_code]" class="form-control" placeholder="Enter product code" required hidden>
+                </div>
+
+                <div class="form-group">
+                    <label for="barcode">Barcode</label>
+                    <input type="text" name="products[${productIndex}][barcode]" class="form-control" placeholder="Barcode" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="product_name">Product Name</label>
+                    <input type="text" name="products[${productIndex}][product_name]" class="form-control" placeholder="Enter product name" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="quantity">Quantity</label>
+                    <input type="number" name="products[${productIndex}][quantity]" class="form-control quantity" placeholder="Enter quantity" required value="1">
+                </div>
+
+                <div class="form-group" hidden>
+                    <label for="cost_price">Cost Price</label>
+                    <input type="number" name="products[${productIndex}][cost_price]" class="form-control" placeholder="Cost Price" step="0.01" required hidden>
+                </div>
+
+                <div class="form-group">
+                    <label for="selling_price">Selling Price</label>
+                    <input type="number" name="products[${productIndex}][selling_price]" class="form-control selling-price" placeholder="Selling Price" step="0.01" required>
+                </div>
+            `;
+
+            productSection.appendChild(productRow);
+
+            // Recalculate total amount whenever a new product row is added
+            updateTotalAmount();
+        });
+
+        // Event listener for changes in quantity or selling price
+        document.addEventListener('input', function(event) {
+            if (event.target.classList.contains('quantity') || event.target.classList.contains('selling-price')) {
+                // Recalculate total amount whenever quantity or selling price is changed
+                updateTotalAmount();
+            }
+
+            if (event.target.name.includes('barcode')) {
+                const barcode = event.target.value;
+                const row = event.target.closest('.product-row');
+
+                if (barcode.length > 0) {
+                    fetch(`/products/details?barcode=${barcode}`)
+                        .then(response => response.json())
+                        .then(data => {
+                            if (data.success) {
+                                // Fill the product details automatically
+                                row.querySelector('input[name*="product_code"]').value = data.data.product_code;
+                                row.querySelector('input[name*="cost_price"]').value = data.data.cost_price;
+                                row.querySelector('input[name*="product_name"]').value = data.data.short_name;
+                                row.querySelector('input[name*="quantity"]').value = data.data.quantity;
+                                row.querySelector('input[name*="selling_price"]').value = data.data.selling_price;
+
+                                // Recalculate total amount after adding product details
+                                updateTotalAmount();
+                            } else {
+                                alert(data.message);
+                            }
+                        })
+                        .catch(error => console.error('Error:', error));
+                }
+            }
+        });
+    </script>
+@endsection

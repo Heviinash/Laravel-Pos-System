@@ -1,0 +1,207 @@
+@extends('layouts.merchant.merchant')
+
+@section('content')
+    <div class="container">
+        <h1 class="my-4">Sales</h1>
+
+        @if (session('success'))
+            <div class="alert alert-success alert-dismissible fade show" role="alert">
+                <strong>Success!</strong> {{ session('success') }}
+                <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+        @endif
+
+        <!-- Table to display the added products -->
+        <div class="card">
+            <div class="card-header">
+                <h3 class="mb-0">Product Field</h3>
+            </div>
+            <div class="card-body">
+                <table class="table table-bordered table-striped">
+                    <thead>
+                        <tr>
+                            <th>Product Name</th>
+                            <th>Quantity</th>
+                            <th>Price</th>
+                        </tr>
+                    </thead>
+                    <tbody id="product-table-body">
+                        <!-- Product rows will be dynamically added here -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <form action="{{ route('merchants.sales.store') }}" method="POST" class="mt-4">
+            @csrf
+
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="mb-0">Sales Details</h3>
+                </div>
+                <div class="card-body">
+
+                    <div id="product-section">
+                        <!-- Initial empty row to dynamically populate products -->
+                    </div>
+
+                    <div class="form-group">
+                        <label for="barcode-input">Enter Barcode</label>
+                        <input type="text" id="barcode-input" class="form-control" placeholder="Scan or Enter Barcode">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="customer_name">Customer Name</label>
+                        <input type="text" name="customer_name" class="form-control" placeholder="Enter customer name" value="{{ old('customer_name') }}">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="cash_amount">Cash Amount</label>
+                        <input type="number" name="cash_amount" class="form-control" placeholder="Enter cash amount" value="{{ old('cash_amount') }}">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="card_amount">Card Amount</label>
+                        <input type="number" name="card_amount" class="form-control" placeholder="Enter card amount" value="{{ old('card_amount') }}">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="cheque_amount">Cheque Amount</label>
+                        <input type="number" name="cheque_amount" class="form-control" placeholder="Enter cheque amount" value="{{ old('cheque_amount') }}">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="total_amount">Total Amount</label>
+                        <input type="number" name="total_amount" class="form-control" placeholder="Total Amount" value="{{ old('total_amount') }}" id="total-amount" readonly>
+                    </div>
+
+                    <button type="submit" class="btn btn-success btn-lg btn-block mt-3">Complete Sale</button>
+
+                    <form action="{{ route('sales.receipt') }}" method="POST">
+                        @csrf
+                        <button type="submit" class="btn btn-primary btn-lg btn-block mt-3">
+                            Download Receipt as PDF
+                        </button>
+                    </form>
+
+                </div>
+            </div>
+        </form>
+
+
+    </div>
+
+    <script>
+        function updateTotalAmount() {
+            let totalAmount = 0;
+            const productRows = document.querySelectorAll('.product-row');
+            productRows.forEach(row => {
+                const quantity = parseInt(row.querySelector('.quantity').value) || 0;
+                const sellingPrice = parseFloat(row.querySelector('.selling-price').value) || 0;
+                totalAmount += quantity * sellingPrice;
+            });
+            document.getElementById('total-amount').value = totalAmount.toFixed(2);
+        }
+
+        let debounceTimer;
+
+document.getElementById('barcode-input').addEventListener('input', function (event) {
+    const barcode = event.target.value.trim();
+
+    // Clear the previous timer
+    clearTimeout(debounceTimer);
+
+    if (barcode.length > 0) {
+        
+        debounceTimer = setTimeout(() => {
+            processBarcode(barcode); 
+            event.target.value = ''; 
+        }, 300); 
+    }
+});
+
+
+function processBarcode(barcode) {
+    fetch(`/products/details?barcode=${barcode}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                const productSection = document.getElementById('product-section');
+                const productIndex = productSection.children.length;
+
+                // Create a new product row
+                const productRow = document.createElement('div');
+                productRow.classList.add('product-row');
+                productRow.innerHTML = `
+                    <div class="form-group" hidden>
+                        <label for="product_code">Product Code</label>
+                        <input type="text" name="products[${productIndex}][product_code]" class="form-control" value="${data.data.product_code}" required hidden>
+                    </div>
+
+                    <div class="form-group" hidden>
+                        <label for="barcode">Barcode</label>
+                        <input type="text" name="products[${productIndex}][barcode]" class="form-control" value="${data.data.barcode}" readonly>
+                    </div>
+
+                    <div class="form-group" hidden>
+                        <label for="product_name">Product Name</label>
+                        <input type="text" name="products[${productIndex}][product_name]" class="form-control" value="${data.data.short_name}" readonly>
+                    </div>
+
+                    <div class="form-group" hidden>
+                        <label for="quantity">Quantity</label>
+                        <input type="number" name="products[${productIndex}][quantity]" class="form-control quantity" value="1" required>
+                    </div>
+
+                    <div class="form-group" hidden>
+                        <label for="cost_price">Cost Price</label>
+                        <input type="number" name="products[${productIndex}][cost_price]" class="form-control" value="${data.data.cost_price}" required hidden>
+                    </div>
+
+                    <div class="form-group" hidden>
+                        <label for="selling_price">Selling Price</label>
+                        <input type="number" name="products[${productIndex}][selling_price]" class="form-control selling-price" value="${data.data.selling_price}" required>
+                    </div>
+                `;
+
+                // Add the row to the product section
+                productSection.appendChild(productRow);
+
+                // Update the product table
+                const tableBody = document.getElementById('product-table-body');
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${data.data.short_name}</td>
+                    <td><input type="number" class="form-control quantity" value="1" onchange="updateQuantityInHiddenField(this, ${productIndex})"></td>
+                    <td>${data.data.selling_price}</td>
+                `;
+                tableBody.appendChild(row);
+
+                // Update the total amount
+                updateTotalAmount();
+            } else {
+                alert(data.message);
+            }
+        })
+        .catch(error => console.error('Error:', error));
+}``
+
+        function updateQuantityInHiddenField(input, productIndex) {
+            const quantity = input.value;
+            const hiddenQuantityInput = document.querySelector(`input[name="products[${productIndex}][quantity]"]`);
+            if (hiddenQuantityInput) {
+                hiddenQuantityInput.value = quantity;
+            }
+            updateTotalAmount();
+        }
+
+        document.addEventListener('input', function (event) {
+            if (event.target.classList.contains('quantity') || event.target.classList.contains('selling-price')) {
+                updateTotalAmount();
+            }
+        });
+
+    </script>
+@endsection
